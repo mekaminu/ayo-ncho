@@ -3,6 +3,8 @@
 //  - each connection has a pace (a token bucket): a burst of 60 messages, then 20 a second. A phone playing, peeking, shouting and
 //    setting up a call never comes near it (the call's ICE candidates are the biggest burst, a dozen or two). Past it, a message is
 //    dropped with {t:"error", code:"slow"} (at most one a second); a connection that keeps on long after (200 dropped) is closed.
+//    Ping frames (the WebSocket's own, under the game's messages) are paced the same way: answered within the pace, unanswered past
+//    it, and a flood is cut off, so nobody can pile answers up in the server's memory (GHSA-37g9-w4hg-h9qr, fixed in ws too).
 //  - each address may have 40 connections open at once (a family round one board behind one home router is ten: two players and
 //    eight watchers), may open 20 rooms in ten minutes, and may stand at 6 doors at once. Past those it gets {t:"error", code:"full"}
 //    (and a connection over the cap is closed), so one address cannot fill the server's 2000 rooms or a host's door list.

@@ -94,7 +94,7 @@ export function createServer({ rooms = new Rooms({ secret: process.env.ROOM_SECR
   });
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024 });
+  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024, autoPong: false }); // pings are answered below, at the connection's pace
   const sockets = new Map(); // room code → Set of sockets at that board
   const knockers = new Map(); // knock id → the socket waiting at the door
   const watchers = new Map(); // room code → Set of sockets following that game without a seat (family round the board)
@@ -164,6 +164,9 @@ export function createServer({ rooms = new Rooms({ secret: process.env.ROOM_SECR
     ws.pace = new Pace({ now, burst: G.burst, perSecond: G.perSecond, closeAfter: G.closeAfter });
     ws.isAlive = true;
     ws.on("pong", () => { ws.isAlive = true; });
+    // a ping frame costs its sender the same pace as a message: answered within it, left unanswered past it, and a flood is cut off
+    // (terminate, not close: whoever floods pings without reading the answers would not finish a polite goodbye either)
+    ws.on("ping", (data) => { const pace = ws.pace.take(); if (pace === "close") ws.terminate(); else if (pace === "ok") ws.pong(data); });
     ws.on("message", (raw) => {
       const pace = ws.pace.take();
       if (pace === "close") { ws.close(1008, "too fast"); return; }

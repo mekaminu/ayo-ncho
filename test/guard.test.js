@@ -83,6 +83,20 @@ test("a flood of messages on one connection is dropped with one 'slow' a second,
   assert.ok(slows >= 1 && slows <= 2, `told, not flooded back (${slows})`);
 });
 
+test("a flood of ping frames is answered only within the pace, then cut off; an easy ping is still answered", async () => {
+  const easy = client(port, "203.0.113.8"); await easy.open;
+  const echoed = new Promise((r) => easy.ws.on("pong", (d) => r(String(d))));
+  easy.ws.ping("hello"); assert.equal(await echoed, "hello");
+  const c = client(port, "203.0.113.9"); await c.open;
+  let pongs = 0; c.ws.on("pong", () => { pongs += 1; }); c.ws.on("error", () => {});
+  for (let i = 0; i < 60; i++) c.ws.ping("x", true, () => {});
+  let late; const timeout = new Promise((r) => { late = setTimeout(() => r("still open"), 4000); });
+  assert.equal(await Promise.race([c.closed, timeout]), 1006); clearTimeout(late); // cut off, no goodbye
+  assert.ok(pongs < 20, `only the burst was answered (${pongs})`);
+  easy.send({ t: "ping" }); assert.equal((await easy.next()).t, "pong"); // everyone else plays on
+  await easy.close();
+});
+
 test("one address may hold only so many connections; another address is not affected; a closed one frees its place", async () => {
   const from = "203.0.113.2";
   const cs = []; for (let i = 0; i < 4; i++) { const c = client(port, from); await c.open; cs.push(c); }
