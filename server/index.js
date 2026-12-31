@@ -94,7 +94,7 @@ export function createServer({ rooms = new Rooms({ secret: process.env.ROOM_SECR
   });
 
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024, autoPong: false }); // pings are answered below, at the connection's pace
+  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024, autoPong: false, perMessageDeflate: false }); // pings are answered below, at the connection's pace; never compressed: a game's messages are tiny, and a squeezed frame is a door to a decompression flood
   const sockets = new Map(); // room code → Set of sockets at that board
   const knockers = new Map(); // knock id → the socket waiting at the door
   const watchers = new Map(); // room code → Set of sockets following that game without a seat (family round the board)

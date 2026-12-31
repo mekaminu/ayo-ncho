@@ -97,6 +97,16 @@ test("a flood of ping frames is answered only within the pace, then cut off; an 
   await easy.close();
 });
 
+test("ws is patched and nothing is compressed: a client asking for permessage-deflate gets plain frames, and a game still plays", async () => {
+  const { createRequire } = await import("node:module");
+  const v = createRequire(import.meta.url)("ws/package.json").version.split(".").map(Number);
+  assert.ok(v[0] > 8 || (v[0] === 8 && (v[1] > 23 || (v[1] === 23 && v[2] >= 4))), `ws ${v.join(".")} carries the fixes for GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525`);
+  const c = client(port, "203.0.113.10"); await c.open;
+  assert.equal(c.ws.extensions, "", "no compression agreed, though the client offered it");
+  c.send({ t: "ping" }); assert.equal((await c.next()).t, "pong");
+  await c.close();
+});
+
 test("one address may hold only so many connections; another address is not affected; a closed one frees its place", async () => {
   const from = "203.0.113.2";
   const cs = []; for (let i = 0; i < 4; i++) { const c = client(port, from); await c.open; cs.push(c); }
